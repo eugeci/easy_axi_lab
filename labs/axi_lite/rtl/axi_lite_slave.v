@@ -38,31 +38,83 @@ module axi_lite_slave (
 
     reg [31:0] regs [0:15];
 
+    reg        aw_seen;
+    reg [31:0] awaddr_q;
+    reg        w_seen;
+    reg [31:0] wdata_q;
+    reg [3:0]  wstrb_q;
+    reg        bvalid_q;
+    reg        rvalid_q;
+    reg [31:0] rdata_q;
+
+    wire aw_fire = awvalid && awready;
+    wire w_fire  = wvalid  && wready;
+    wire b_fire  = bvalid  && bready;
+    wire ar_fire = arvalid && arready;
+    wire r_fire  = rvalid  && rready;
+
+    wire        wr_commit = (aw_seen || aw_fire) && (w_seen || w_fire) && !bvalid_q;
+    wire [31:0] wr_addr   = aw_fire ? awaddr : awaddr_q;
+    wire [31:0] wr_data   = w_fire  ? wdata  : wdata_q;
+    wire [3:0]  wr_strb   = w_fire  ? wstrb  : wstrb_q;
+    wire [3:0]  wr_idx    = wr_addr[5:2];
+
     integer i;
     always @(posedge aclk) begin
         if (!aresetn) begin
+            aw_seen  <= 1'b0;
+            awaddr_q <= 32'h0;
+            w_seen   <= 1'b0;
+            wdata_q  <= 32'h0;
+            wstrb_q  <= 4'h0;
+            bvalid_q <= 1'b0;
+            rvalid_q <= 1'b0;
+            rdata_q  <= 32'h0;
             for (i = 0; i < 16; i = i + 1) regs[i] <= 32'h0;
         end else begin
-            // TODO: AW + W 都握手后，按 wstrb 写入 regs[idx]
+            if (aw_fire) begin
+                aw_seen  <= 1'b1;
+                awaddr_q <= awaddr;
+            end
+
+            if (w_fire) begin
+                w_seen  <= 1'b1;
+                wdata_q <= wdata;
+                wstrb_q <= wstrb;
+            end
+
+            if (wr_commit) begin
+                if (wr_strb[0]) regs[wr_idx][ 7: 0] <= wr_data[ 7: 0];
+                if (wr_strb[1]) regs[wr_idx][15: 8] <= wr_data[15: 8];
+                if (wr_strb[2]) regs[wr_idx][23:16] <= wr_data[23:16];
+                if (wr_strb[3]) regs[wr_idx][31:24] <= wr_data[31:24];
+                aw_seen  <= 1'b0;
+                w_seen   <= 1'b0;
+                bvalid_q <= 1'b1;
+            end else if (b_fire) begin
+                bvalid_q <= 1'b0;
+            end
+
+            if (ar_fire) begin
+                rvalid_q <= 1'b1;
+                rdata_q  <= regs[araddr[5:2]];
+            end else if (r_fire) begin
+                rvalid_q <= 1'b0;
+            end
         end
     end
 
-    // TODO 1 : AW 通道，awready 握手并锁存 awaddr
-    assign awready = 1'b0;
+    assign awready = !aw_seen && !bvalid_q;
 
-    // TODO 2 : W 通道，wready 握手并锁存 wdata 和 wstrb
-    assign wready = 1'b0;
+    assign wready = !w_seen && !bvalid_q;
 
-    // TODO 3 : 写提交 + B 通道
-    assign bvalid = 1'b0;
+    assign bvalid = bvalid_q;
     assign bresp  = 2'b00;
 
-    // TODO 4 : AR 通道，arready 握手并锁存 araddr
-    assign arready = 1'b0;
+    assign arready = !rvalid_q;
 
-    // TODO 5 : R 通道
-    assign rvalid = 1'b0;
-    assign rdata  = 32'h0;
+    assign rvalid = rvalid_q;
+    assign rdata  = rdata_q;
     assign rresp  = 2'b00;
 
 endmodule
