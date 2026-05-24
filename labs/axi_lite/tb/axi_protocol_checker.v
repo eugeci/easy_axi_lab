@@ -50,7 +50,7 @@ module axi_protocol_checker (
 
     task report_violation(input [255:0] msg);
         begin
-            $display("[CHECKER] @ %0t ns: %0s", $time, msg);
+            $display("[CHECKER] @ %0t ps: %0s", $time, msg);
             violated <= 1'b1;
         end
     endtask
