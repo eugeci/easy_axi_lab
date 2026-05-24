@@ -34,6 +34,14 @@ cd labs/fifo/sim && make test TC=3
 cd labs/axi_lite/sim && make test TC=4
 ```
 
+### 仿真输出说明
+
+- `cd sim && make test`：运行所有 lab 的 测试，只输出 PASS/FAIL 执行摘要信息。
+- `cd labs/<lab>/sim && make test`：运行该 lab 的全部 testcase，也只输出摘要。
+- `cd labs/<lab>/sim && make test TC=N`：运行单个 testcase，会直接显示 testbench/checker 的 `$display` 输出，包括 `[CHECKER] ...` 协议违反信息。
+
+如果全量测试中某个 case 失败，建议进入对应 lab 并指定 `TC=N` 重新运行，以查看详细错误信息。
+
 ## 仓库结构
 
 ```

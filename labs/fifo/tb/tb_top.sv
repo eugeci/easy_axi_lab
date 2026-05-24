@@ -60,7 +60,7 @@ module tb_top;
     task record_fail(input [1023:0] m);
         if (fail_count == 0) fail_msg = m;
         fail_count = fail_count + 1;
-        $display("[FAIL @ %0t ns] %0s", $time, m);
+        $display("[FAIL @ %0t ps] %0s", $time, m);
     endtask
 
     task do_reset;
