@@ -32,7 +32,8 @@ test:
 	axi_res=$$(cat $(AXI_DIR)/build/result.txt 2>/dev/null || echo "0/5"); \
 	echo "=========================================================="; \
 	printf "FIFO     : %s passed\n" "$$fifo_res"; \
-	printf "AXI-Lite : %s passed\n" "$$axi_res"
+	printf "AXI-Lite : %s passed\n" "$$axi_res"; \
+	if [ "$$fifo_rc" -ne 0 ] || [ "$$axi_rc" -ne 0 ]; then exit 1; fi
 
 wave:
 ifeq ($(strip $(LAB)),fifo)
