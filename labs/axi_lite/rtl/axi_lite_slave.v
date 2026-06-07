@@ -1,35 +1,28 @@
-// AXI4-Lite Slave - 16x32bit 寄存器，在 TODO 处填入实现
-
 `timescale 1ns/1ps
 
 module axi_lite_slave (
     input  wire        aclk,
     input  wire        aresetn,
 
-    // AW
     input  wire        awvalid,
     output wire        awready,
     input  wire [31:0] awaddr,
     input  wire [2:0]  awprot,
 
-    // W
     input  wire        wvalid,
     output wire        wready,
     input  wire [31:0] wdata,
     input  wire [3:0]  wstrb,
 
-    // B
     output wire        bvalid,
     input  wire        bready,
     output wire [1:0]  bresp,
 
-    // AR
     input  wire        arvalid,
     output wire        arready,
     input  wire [31:0] araddr,
     input  wire [2:0]  arprot,
 
-    // R
     output wire        rvalid,
     input  wire        rready,
     output wire [31:0] rdata,
@@ -38,31 +31,92 @@ module axi_lite_slave (
 
     reg [31:0] regs [0:15];
 
+    reg        aw_pending;
+    reg [31:0] awaddr_reg;
+    reg        w_pending;
+    reg [31:0] wdata_reg;
+    reg [3:0]  wstrb_reg;
+    reg        bvalid_reg;
+
+    reg        rvalid_reg;
+    reg [31:0] rdata_reg;
+
+    wire aw_fire = awvalid && awready;
+    wire w_fire  = wvalid && wready;
+    wire ar_fire = arvalid && arready;
+
+    wire have_aw = aw_pending || aw_fire;
+    wire have_w  = w_pending || w_fire;
+    wire write_commit = !bvalid_reg && have_aw && have_w;
+
+    wire [31:0] write_addr = aw_pending ? awaddr_reg : awaddr;
+    wire [31:0] write_data = w_pending  ? wdata_reg  : wdata;
+    wire [3:0]  write_strb = w_pending  ? wstrb_reg  : wstrb;
+    wire [3:0]  write_idx  = write_addr[5:2];
+
+    // Only one write response and one read response may be outstanding.
+    assign awready = !aw_pending && !bvalid_reg;
+    assign wready  = !w_pending  && !bvalid_reg;
+    assign bvalid  = bvalid_reg;
+    assign bresp   = 2'b00;
+
+    assign arready = !rvalid_reg;
+    assign rvalid  = rvalid_reg;
+    assign rdata   = rdata_reg;
+    assign rresp   = 2'b00;
+
     integer i;
     always @(posedge aclk) begin
         if (!aresetn) begin
-            for (i = 0; i < 16; i = i + 1) regs[i] <= 32'h0;
+            aw_pending <= 1'b0;
+            awaddr_reg <= 32'h0;
+            w_pending  <= 1'b0;
+            wdata_reg  <= 32'h0;
+            wstrb_reg  <= 4'h0;
+            bvalid_reg <= 1'b0;
+
+            rvalid_reg <= 1'b0;
+            rdata_reg  <= 32'h0;
+
+            for (i = 0; i < 16; i = i + 1)
+                regs[i] <= 32'h0;
         end else begin
-            // TODO: AW + W 都握手后，按 wstrb 写入 regs[idx]
+            if (bvalid_reg && bready)
+                bvalid_reg <= 1'b0;
+
+            if (aw_fire) begin
+                aw_pending <= 1'b1;
+                awaddr_reg <= awaddr;
+            end
+
+            if (w_fire) begin
+                w_pending <= 1'b1;
+                wdata_reg <= wdata;
+                wstrb_reg <= wstrb;
+            end
+
+            // AW and W are independent; commit only after both are available.
+            if (write_commit) begin
+                if (write_strb[0]) regs[write_idx][ 7: 0] <= write_data[ 7: 0];
+                if (write_strb[1]) regs[write_idx][15: 8] <= write_data[15: 8];
+                if (write_strb[2]) regs[write_idx][23:16] <= write_data[23:16];
+                if (write_strb[3]) regs[write_idx][31:24] <= write_data[31:24];
+                aw_pending <= 1'b0;
+                w_pending  <= 1'b0;
+                bvalid_reg <= 1'b1;
+            end
+
+            if (rvalid_reg && rready)
+                rvalid_reg <= 1'b0;
+
+            if (ar_fire) begin
+                rdata_reg  <= regs[araddr[5:2]];
+                rvalid_reg <= 1'b1;
+            end
         end
     end
 
-    // TODO 1 : AW 通道，awready 握手并锁存 awaddr
-    assign awready = 1'b0;
-
-    // TODO 2 : W 通道，wready 握手并锁存 wdata 和 wstrb
-    assign wready = 1'b0;
-
-    // TODO 3 : 写提交 + B 通道
-    assign bvalid = 1'b0;
-    assign bresp  = 2'b00;
-
-    // TODO 4 : AR 通道，arready 握手并锁存 araddr
-    assign arready = 1'b0;
-
-    // TODO 5 : R 通道
-    assign rvalid = 1'b0;
-    assign rdata  = 32'h0;
-    assign rresp  = 2'b00;
+    // Protection attributes are intentionally unused in this teaching slave.
+    wire unused_prot = &{1'b0, awprot, arprot};
 
 endmodule
