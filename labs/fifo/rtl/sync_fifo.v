@@ -9,11 +9,11 @@ module sync_fifo #(
 
     input  wire                         in_valid                   ,
     output wire                         in_ready                   ,
-    input  wire          [DATA_WIDTH-1: 0]in_data                    ,
+    input  wire        [DATA_WIDTH-1: 0]in_data                    ,
 
     output wire                         out_valid                  ,
     input  wire                         out_ready                  ,
-    output wire          [DATA_WIDTH-1: 0]out_data                    
+    output wire        [DATA_WIDTH-1: 0]out_data                    
 );
 
     localparam ADDR_W = (DEPTH <= 1) ? 1 : $clog2(DEPTH);
@@ -27,15 +27,16 @@ module sync_fifo #(
     wire empty=(wptr==rptr);
     wire full=(wptr[ADDR_W]!=rptr[ADDR_W]) && (wptr[ADDR_W-1:0]==rptr[ADDR_W-1:0]);
     // TODO 3 : 握手输出信号
-    assign in_ready  = ~full;
+    wire pop = out_valid && out_ready;
+    assign in_ready  = ~full || pop;
     assign out_valid = ~empty;
     assign out_data  = mem[rptr[ADDR_W-1:0]];
 
     // TODO 4 : 时序逻辑，写握手存数据并更新读写指针
     always @(posedge clk or negedge rstn) begin
         if (!rstn) begin
-            wptr<=4'd0;
-            rptr<=4'd0;
+            wptr<=0;
+            rptr<=0;
         end
         else begin
             if(in_valid && in_ready)begin
@@ -47,5 +48,4 @@ module sync_fifo #(
             end
         end
     end
-
 endmodule
