@@ -23,9 +23,11 @@ module sync_fifo #(
     // TODO 1 : 读写指针，建议用 ADDR_W+1 位，最高位区分空满
     reg [ADDR_W:0]wptr ;
     reg [ADDR_W:0]rptr ;
+    
     // TODO 2 : empty / full
     wire empty=(wptr==rptr);
     wire full=(wptr[ADDR_W]!=rptr[ADDR_W]) && (wptr[ADDR_W-1:0]==rptr[ADDR_W-1:0]);
+
     // TODO 3 : 握手输出信号
     wire pop = out_valid && out_ready;
     assign in_ready  = ~full || pop;
